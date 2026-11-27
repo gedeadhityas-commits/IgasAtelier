@@ -85,10 +85,10 @@ function ProductCard({
             type="button"
             className={`card-3d-toggle ${showPerspective ? "is-active" : ""}`}
             onClick={() => setShowPerspective((prev) => !prev)}
-            aria-label={`Ubah sudut 3D ${title}`}
+            aria-label={`Ubah tampilan makro ${title}`}
             aria-pressed={showPerspective}
           >
-            {showPerspective ? "Depan 3D" : "Sudut 35°"}
+            {showPerspective ? "Foto Unit" : "Makro Detail"}
           </button>
         )}
 

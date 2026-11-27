@@ -44,7 +44,7 @@ function RouteFallback() {
 
 const CART_STORAGE_KEY = "igas-store-cart-v1";
 const WISHLIST_STORAGE_KEY = "igas-store-wishlist-v1";
-const PRODUCTS_STORAGE_KEY = "igas-chrono-products-v2";
+const PRODUCTS_STORAGE_KEY = "igas-atelier-products-v3";
 const THEME_STORAGE_KEY = "igas-store-theme-v1";
 
 function loadStoredCart() {

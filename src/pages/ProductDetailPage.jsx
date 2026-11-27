@@ -5,7 +5,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { articles } from "../data/articles";
 import { products as fallbackWatches } from "../data/product";
 
-const VIEW_LABELS = ["Tampak Studio 3D", "Perspektif 35°", "Kaliber & Lume"];
+const VIEW_LABELS = ["Foto Studio 3D", "Makro Kaliber / Gasket", "Konstruksi & Material"];
 
 export default function ProductDetailPage({
   products = [],

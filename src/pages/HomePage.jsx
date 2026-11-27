@@ -115,8 +115,8 @@ export default function HomePage({
           <div className="hero-banner__preview">
             <div className="hero-3d-toolbar">
               <span className="hero-3d-badge">3D STUDIO VIEW</span>
-              <div className="hero-3d-angles" role="group" aria-label="Sudut 3D">
-                {["Depan 3D", "Sudut 35°", "Kaliber & Lume"].map(
+              <div className="hero-3d-angles" role="group" aria-label="Sudut foto jam">
+                {["Studio 3D", "Makro Detail", "Konstruksi"].map(
                   (label, idx) => (
                     <button
                       key={label}
