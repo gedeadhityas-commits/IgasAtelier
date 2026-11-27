@@ -1,12 +1,33 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useCurrency } from "../context/CurrencyContext";
 import { articles } from "../data/articles";
 import { products as fallbackWatches } from "../data/product";
 
+const DEFAULT_TILT = { rx: 0, ry: 0, glareX: 50, glareY: 30 };
+
 export default function JournalPage({ products = [] }) {
   const { slug } = useParams();
   const { formatPrice } = useCurrency();
+  const [tiltState, setTiltState] = useState({ slug, ...DEFAULT_TILT });
+  const tilt = tiltState.slug === slug ? tiltState : DEFAULT_TILT;
+
+  const handleHeroMouseMove = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    setTiltState({
+      slug,
+      rx: Number(((0.5 - y) * 14).toFixed(2)),
+      ry: Number(((x - 0.5) * 16).toFixed(2)),
+      glareX: Math.round(x * 100),
+      glareY: Math.round(y * 100),
+    });
+  };
+
+  const resetHeroTilt = () => {
+    setTiltState({ slug, ...DEFAULT_TILT });
+  };
 
   const catalogSource = products.length > 0 ? products : fallbackWatches;
 
@@ -75,6 +96,53 @@ export default function JournalPage({ products = [] }) {
 
           <div className="journal-reader__layout">
             <div className="journal-reader__body">
+              {activeArticle.coverImage && (
+                <figure className="journal-reader__figure">
+                  <div
+                    className="journal-reader__hero-3d"
+                    onMouseMove={handleHeroMouseMove}
+                    onMouseLeave={resetHeroTilt}
+                  >
+                    <div className="detail-3d-hud">
+                      <span className="detail-3d-hud__badge">
+                        3D TECHNICAL VISUAL · GERAKKAN KURSOR
+                      </span>
+                      {(tilt.rx !== 0 || tilt.ry !== 0) && (
+                        <span className="detail-3d-hud__coords">
+                          X:{tilt.rx}° Y:{tilt.ry}°
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className="detail-3d-rotor"
+                      style={{
+                        transform: `perspective(950px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale3d(1.015, 1.015, 1.015)`,
+                      }}
+                    >
+                      <img
+                        src={activeArticle.coverImage}
+                        alt={activeArticle.imageAlt || activeArticle.title}
+                        width="640"
+                        height="380"
+                        className="journal-reader__hero-img"
+                      />
+                      <div
+                        className="detail-3d-glare"
+                        style={{
+                          background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(255,255,255,0.22), transparent 58%)`,
+                        }}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </div>
+                  {activeArticle.imageCaption && (
+                    <figcaption className="journal-reader__caption">
+                      {activeArticle.imageCaption}
+                    </figcaption>
+                  )}
+                </figure>
+              )}
+
               {activeArticle.sections.map((sec) => (
                 <section key={sec.heading} className="journal-reader__section">
                   <h2>{sec.heading}</h2>
@@ -115,9 +183,9 @@ export default function JournalPage({ products = [] }) {
                         to={`/product/${watch.id}`}
                         className="journal-watch-item"
                       >
-                        <div className="journal-watch-item__media">
+                        <div className="journal-watch-item__media journal-watch-item__media--3d">
                           <img
-                            src={watch.thumbnail}
+                            src={watch.images?.[1] || watch.thumbnail}
                             alt={watch.title}
                             width="60"
                             height="60"
@@ -154,6 +222,22 @@ export default function JournalPage({ products = [] }) {
           <div className="journal-cards-grid">
             {otherArticles.map((item) => (
               <article key={item.slug} className="journal-card">
+                {item.coverImage && (
+                  <Link
+                    to={`/journal/${item.slug}`}
+                    className="journal-card__media"
+                    aria-label={item.title}
+                  >
+                    <span className="journal-3d-badge">3D RENDER</span>
+                    <img
+                      src={item.coverImage}
+                      alt={item.imageAlt || item.title}
+                      width="640"
+                      height="380"
+                      loading="lazy"
+                    />
+                  </Link>
+                )}
                 <div className="journal-card__meta">
                   <span>{item.category}</span>
                   <span>{item.readTime}</span>
@@ -228,6 +312,22 @@ export default function JournalPage({ products = [] }) {
         </div>
 
         <div className="journal-lead-card__side">
+          {leadArticle.coverImage && (
+            <Link
+              to={`/journal/${leadArticle.slug}`}
+              className="journal-lead-card__media"
+              aria-label={`Lihat visual 3D ${leadArticle.title}`}
+            >
+              <span className="journal-3d-badge">3D STUDIO VISUAL</span>
+              <img
+                src={leadArticle.coverImage}
+                alt={leadArticle.imageAlt || leadArticle.title}
+                width="640"
+                height="380"
+              />
+            </Link>
+          )}
+
           <div className="journal-spec-box">
             <h3>Data Pengukuran Galeri</h3>
             <dl>
@@ -243,7 +343,7 @@ export default function JournalPage({ products = [] }) {
           {leadWatches.length > 0 && (
             <div className="journal-lead-watches">
               <span className="journal-lead-watches__label">
-                Model yang Diuji dalam Artikel:
+                Model yang Diuji dalam Artikel (3D View):
               </span>
               <div className="journal-lead-watches__row">
                 {leadWatches.map((w) => (
@@ -252,7 +352,12 @@ export default function JournalPage({ products = [] }) {
                     to={`/product/${w.id}`}
                     className="journal-mini-watch"
                   >
-                    <img src={w.thumbnail} alt={w.title} width="48" height="48" />
+                    <img
+                      src={w.images?.[1] || w.thumbnail}
+                      alt={w.title}
+                      width="48"
+                      height="48"
+                    />
                     <div>
                       <strong>{w.brand}</strong>
                       <span>{w.caseSize}</span>
@@ -270,6 +375,22 @@ export default function JournalPage({ products = [] }) {
         <div className="journal-cards-grid">
           {secondaryArticles.map((item) => (
             <article key={item.slug} className="journal-card">
+              {item.coverImage && (
+                <Link
+                  to={`/journal/${item.slug}`}
+                  className="journal-card__media"
+                  aria-label={item.title}
+                >
+                  <span className="journal-3d-badge">3D RENDER</span>
+                  <img
+                    src={item.coverImage}
+                    alt={item.imageAlt || item.title}
+                    width="640"
+                    height="380"
+                    loading="lazy"
+                  />
+                </Link>
+              )}
               <div className="journal-card__meta">
                 <span>{item.category}</span>
                 <span>{item.date}</span>

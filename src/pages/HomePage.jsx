@@ -338,6 +338,22 @@ export default function HomePage({
         <div className="home-journal-grid">
           {articles[0] && (
             <article className="home-journal-lead">
+              <Link
+                to={`/journal/${articles[0].slug}`}
+                className="home-journal-lead__media"
+                aria-label={`Baca artikel ${articles[0].title}`}
+              >
+                <span className="journal-3d-badge">3D STUDIO DIAGRAM</span>
+                <img
+                  src={articles[0].coverImage}
+                  alt={articles[0].imageAlt || articles[0].title}
+                  width="640"
+                  height="380"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </Link>
+
               <div className="journal-card__meta">
                 <span>Laporan Utama · {articles[0].category}</span>
                 <span>
@@ -386,14 +402,35 @@ export default function HomePage({
           <div className="home-journal-list">
             {articles.slice(1).map((article) => (
               <article key={article.slug} className="home-journal-item">
-                <div className="journal-card__meta">
-                  <span>{article.category}</span>
-                  <span>{article.readTime}</span>
+                <div className="home-journal-item__row">
+                  <Link
+                    to={`/journal/${article.slug}`}
+                    className="home-journal-item__media"
+                    aria-label={article.title}
+                  >
+                    <img
+                      src={article.coverImage}
+                      alt={article.imageAlt || article.title}
+                      width="136"
+                      height="96"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </Link>
+
+                  <div className="home-journal-item__content">
+                    <div className="journal-card__meta">
+                      <span>{article.category}</span>
+                      <span>{article.readTime}</span>
+                    </div>
+                    <h3>
+                      <Link to={`/journal/${article.slug}`}>
+                        {article.title}
+                      </Link>
+                    </h3>
+                    <p>{article.excerpt}</p>
+                  </div>
                 </div>
-                <h3>
-                  <Link to={`/journal/${article.slug}`}>{article.title}</Link>
-                </h3>
-                <p>{article.excerpt}</p>
                 <div className="home-journal-item__footer">
                   <span>Oleh {article.author}</span>
                   <Link

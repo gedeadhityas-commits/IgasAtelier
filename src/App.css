@@ -3293,7 +3293,8 @@ dialog.product-modal {
 
   .product-modal__grid,
   .checkout-row-2col,
-  .success-invoice-card__meta {
+  .success-invoice-card__meta,
+  .home-journal-item__row {
     grid-template-columns: 1fr;
   }
 
@@ -3524,10 +3525,64 @@ dialog.product-modal {
 .home-journal-lead {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  padding: 28px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.journal-3d-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--primary);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.home-journal-lead__media,
+.journal-lead-card__media,
+.journal-card__media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background-color: var(--media-bg);
+  perspective: 900px;
+}
+
+.home-journal-lead__media {
+  aspect-ratio: 16 / 9.5;
+}
+
+.journal-lead-card__media {
+  aspect-ratio: 16 / 9.5;
+}
+
+.journal-card__media {
+  aspect-ratio: 16 / 10;
+  margin-bottom: 4px;
+}
+
+.home-journal-lead__media img,
+.journal-lead-card__media img,
+.journal-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-journal-lead__media:hover img,
+.journal-lead-card__media:hover img,
+.journal-card__media:hover img {
+  transform: perspective(800px) rotateX(4deg) rotateY(-5deg) scale(1.03);
 }
 
 .home-journal-lead__title {
@@ -3618,11 +3673,46 @@ dialog.product-modal {
 .home-journal-item {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  padding: 18px 20px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   flex: 1;
+}
+
+.home-journal-item__row {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.home-journal-item__media {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--border);
+  background-color: var(--media-bg);
+  overflow: hidden;
+  perspective: 600px;
+}
+
+.home-journal-item__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-journal-item__media:hover img {
+  transform: perspective(600px) rotateY(-8deg) rotateX(5deg) scale(1.06);
+}
+
+.home-journal-item__content {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
 }
 
 .home-journal-item h3 {
@@ -3917,6 +4007,47 @@ dialog.product-modal {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.journal-reader__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journal-reader__hero-3d {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: radial-gradient(
+    circle at 50% 45%,
+    var(--surface) 0%,
+    var(--media-bg) 80%
+  );
+  cursor: grab;
+}
+
+.journal-reader__hero-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.22));
+}
+
+.journal-reader__caption {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+  padding-left: 2px;
+}
+
+.journal-watch-item__media--3d img {
+  filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.18));
+  transition: transform 0.22s ease;
+}
+
+.journal-watch-item:hover .journal-watch-item__media--3d img {
+  transform: perspective(400px) rotateY(-10deg) scale(1.08);
 }
 
 .journal-reader__section h2 {
