@@ -290,7 +290,7 @@ export default function App() {
           </a>
 
           <Navbar
-            brandName="IGAS CHRONO"
+            brandName="IGAS ATELIER"
             cartCount={cartCount}
             onCartClick={openCart}
             theme={theme}

@@ -93,7 +93,7 @@ export default function HomePage({
           <span className="hero-banner__eyebrow">
             GALERI SENOPATI NO. 24 · JAKARTA SELATAN
           </span>
-          <h1>IGAS CHRONO</h1>
+          <h1>Igas Atelier</h1>
           <p>
             Kurasi jam tangan mekanis dan instrumen presisi dengan inspeksi
             kaliber di meja servis internal. Setiap unit dilengkapi garansi

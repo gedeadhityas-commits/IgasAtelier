@@ -51,7 +51,7 @@ export default function CheckoutPage({ cart, onClearCart, promoCode = "" }) {
 
   function buildWhatsAppUrl() {
     const lines = [
-      "Halo Concierge IGAS CHRONO, saya ingin memesan jam tangan:",
+      "Halo Concierge Igas Atelier, saya ingin memesan jam tangan:",
       "",
       ...cart.map(
         (item) =>

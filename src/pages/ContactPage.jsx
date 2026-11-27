@@ -4,7 +4,7 @@ const FAQ_ITEMS = [
   {
     question: "Apakah seluruh jam tangan dilengkapi box, papers, dan garansi?",
     answer:
-      "Ya, setiap unit disertai kotak orisinal, kartu garansi resmi pabrikan atau sertifikat keaslian IGAS CHRONO, serta garansi mesin 2 tahun.",
+      "Ya, setiap unit disertai kotak orisinal, kartu garansi resmi pabrikan atau sertifikat keaslian Igas Atelier, serta garansi mesin 2 tahun.",
   },
   {
     question: "Bagaimana sistem pengemasan dan asuransi pengiriman?",
@@ -45,7 +45,7 @@ export default function ContactPage() {
         <div className="catalog-head__left">
           <h1 className="catalog-heading">Kontak &amp; FAQ</h1>
           <p className="catalog-lead">
-            Hubungi tim concierge IGAS CHRONO atau cek jawaban seputar
+            Hubungi tim concierge Igas Atelier atau cek jawaban seputar
             keaslian unit, garansi mesin, dan pengiriman berasuransi.
           </p>
         </div>
@@ -68,8 +68,8 @@ export default function ContactPage() {
               <div>
                 <dt>Email Concierge</dt>
                 <dd>
-                  <a href="mailto:concierge@igaschrono.id">
-                    concierge@igaschrono.id
+                  <a href="mailto:concierge@igasatelier.id">
+                    concierge@igasatelier.id
                   </a>
                 </dd>
               </div>

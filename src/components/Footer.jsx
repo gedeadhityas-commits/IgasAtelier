@@ -9,13 +9,13 @@ export default function Footer({ cartCount = 0 }) {
       <div className="site-footer__inner">
         <div className="site-footer__grid">
           <div className="site-footer__about">
-            <strong className="site-footer__brand">IGAS CHRONO</strong>
+            <strong className="site-footer__brand">IGAS ATELIER</strong>
             <p className="site-footer__address">
               Galeri Senopati No. 24, Jakarta Selatan 12190
             </p>
             <p className="site-footer__contact">
-              <a href="mailto:concierge@igaschrono.id">
-                concierge@igaschrono.id
+              <a href="mailto:concierge@igasatelier.id">
+                concierge@igasatelier.id
               </a>
             </p>
           </div>
@@ -83,7 +83,7 @@ export default function Footer({ cartCount = 0 }) {
         </div>
 
         <div className="site-footer__bottom">
-          <span>&copy; 2026 IGAS CHRONO</span>
+          <span>&copy; 2026 IGAS ATELIER</span>
 
           <div className="site-footer__bottom-right">
             <span>

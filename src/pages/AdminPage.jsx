@@ -51,7 +51,7 @@ export default function AdminPage({
       thumbnail: form.thumbnail.trim() || initialWatches[0]?.thumbnail || "",
       description:
         form.description.trim() ||
-        "Unit jam tangan baru ditambahkan melalui Dashboard Admin IGAS CHRONO.",
+        "Unit jam tangan baru ditambahkan melalui Dashboard Admin Igas Atelier.",
       rating: 4.8,
       discountPercentage: 0,
     });
