@@ -1,15 +1,32 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import CartDrawer from "./components/CartDrawer";
 import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import ProductModal from "./components/ProductModal";
 import { CurrencyProvider } from "./context/CurrencyContext";
+import { articles as initialArticles } from "./data/articles";
 import { products as initialWatches } from "./data/product";
+import AdminLayout from "./layouts/AdminLayout";
 import HomePage from "./pages/HomePage";
+import NotFound from "./pages/NotFound";
 import "./App.css";
 
-const AdminPage = lazy(() => import("./pages/AdminPage"));
+const AdminNotFound = lazy(() => import("./pages/admin/AdminNotFound"));
+const Articles = lazy(() => import("./pages/admin/Articles"));
+const Dashboard = lazy(() => import("./pages/admin/Dashboard"));
+const Login = lazy(() => import("./pages/admin/Login"));
+const ProductDetail = lazy(() => import("./pages/admin/ProductDetail"));
+const Products = lazy(() => import("./pages/admin/Products"));
+const Reports = lazy(() => import("./pages/admin/Reports"));
+const Settings = lazy(() => import("./pages/admin/Settings"));
 const CartPage = lazy(() => import("./pages/CartPage"));
 const CatalogPage = lazy(() => import("./pages/CatalogPage"));
 const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
@@ -42,10 +59,139 @@ function RouteFallback() {
   );
 }
 
+function StorefrontLayout({
+  storeName,
+  cartCount,
+  openCart,
+  theme,
+  toggleTheme,
+  toastText,
+  setToastText,
+  setIsCartOpen,
+  isCartOpen,
+  closeCart,
+  cart,
+  updateQuantity,
+  removeFromCart,
+  clearCart,
+  promoCode,
+  setPromoCode,
+  clearPromo,
+  quickViewProduct,
+  closeQuickView,
+  addToCart,
+  quickViewCartQty,
+}) {
+  return (
+    <div id="top" className="page-shell">
+      <a href="#main-content" className="skip-link">
+        Lewati ke konten utama
+      </a>
+
+      <Navbar
+        brandName={storeName.toUpperCase()}
+        cartCount={cartCount}
+        onCartClick={openCart}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+
+      <Outlet />
+
+      <Footer cartCount={cartCount} />
+
+      {toastText && (
+        <div className="cart-toast" role="status" aria-live="polite">
+          <span>{toastText}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setToastText("");
+              setIsCartOpen(true);
+            }}
+          >
+            Lihat Keranjang
+          </button>
+        </div>
+      )}
+
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={closeCart}
+        items={cart}
+        onUpdateQty={updateQuantity}
+        onRemoveItem={removeFromCart}
+        onClearCart={clearCart}
+        promoCode={promoCode}
+        onApplyPromo={setPromoCode}
+        onRemovePromo={clearPromo}
+      />
+
+      <ProductModal
+        product={quickViewProduct}
+        onClose={closeQuickView}
+        onAddToCart={addToCart}
+        cartQuantity={quickViewCartQty}
+      />
+    </div>
+  );
+}
+
 const CART_STORAGE_KEY = "igas-store-cart-v1";
 const WISHLIST_STORAGE_KEY = "igas-store-wishlist-v1";
 const PRODUCTS_STORAGE_KEY = "igas-atelier-products-v3";
+const ARTICLES_STORAGE_KEY = "igas-atelier-articles-v1";
+const SETTINGS_STORAGE_KEY = "igas-admin-settings-v1";
 const THEME_STORAGE_KEY = "igas-store-theme-v1";
+const ADMIN_AUTH_KEY = "igas-admin-auth";
+
+const DEFAULT_SETTINGS = {
+  storeName: "Igas Atelier",
+  lowStockLimit: 5,
+  conciergeEmail: "concierge@igasatelier.id",
+};
+
+function loadStoredArticles() {
+  try {
+    const raw = localStorage.getItem(ARTICLES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadStoredSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      lowStockLimit: Math.max(1, Number(parsed?.lowStockLimit) || 5),
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function loadAdminAuth() {
+  try {
+    return localStorage.getItem(ADMIN_AUTH_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function RequireAdminAuth({ isAllowed, children }) {
+  const location = useLocation();
+  if (!isAllowed) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+  return children;
+}
 
 function loadStoredCart() {
   try {
@@ -96,14 +242,20 @@ function loadStoredTheme() {
 }
 
 export default function App() {
+  const navigate = useNavigate();
   const [initialStoredProducts] = useState(loadStoredProducts);
   const [products, setProducts] = useState(
     initialStoredProducts || initialWatches
   );
+  const [articles, setArticles] = useState(
+    () => loadStoredArticles() || initialArticles
+  );
+  const [adminSettings, setAdminSettings] = useState(loadStoredSettings);
   const [cart, setCart] = useState(loadStoredCart);
   const [wishlistIds, setWishlistIds] = useState(loadStoredWishlist);
   const [promoCode, setPromoCode] = useState("");
   const [theme, setTheme] = useState(loadStoredTheme);
+  const [isAdminAuth, setIsAdminAuth] = useState(loadAdminAuth);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [toastText, setToastText] = useState("");
@@ -130,6 +282,24 @@ export default function App() {
       }
     }
   }, [products]);
+
+  useEffect(() => {
+    if (articles.length > 0) {
+      try {
+        localStorage.setItem(ARTICLES_STORAGE_KEY, JSON.stringify(articles));
+      } catch {
+        // Abaikan
+      }
+    }
+  }, [articles]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(adminSettings));
+    } catch {
+      // Abaikan
+    }
+  }, [adminSettings]);
 
   useEffect(() => {
     try {
@@ -171,7 +341,7 @@ export default function App() {
       const nextId =
         prev.reduce(
           (maxId, item) => Math.max(maxId, Number(item.id) || 0),
-          1000
+          100
         ) + 1;
       return [{ ...newProduct, id: nextId }, ...prev];
     });
@@ -197,6 +367,31 @@ export default function App() {
     }
     setProducts(initialWatches);
   }, []);
+
+  const addArticle = useCallback((newArticle) => {
+    setArticles((prev) => [newArticle, ...prev]);
+  }, []);
+
+  const deleteArticle = useCallback((slug) => {
+    setArticles((prev) => prev.filter((item) => item.slug !== slug));
+  }, []);
+
+  const resetArticles = useCallback(() => {
+    try {
+      localStorage.removeItem(ARTICLES_STORAGE_KEY);
+    } catch {
+      // Abaikan
+    }
+    setArticles(initialArticles);
+  }, []);
+
+  const lowStockCount = useMemo(
+    () =>
+      products.filter(
+        (item) => Number(item.stock || 0) <= adminSettings.lowStockLimit
+      ).length,
+    [products, adminSettings.lowStockLimit]
+  );
 
   const addToCart = useCallback((product, quantity = 1) => {
     if (!product || product.stock === 0) return;
@@ -275,6 +470,25 @@ export default function App() {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   }, []);
 
+  const handleAdminLogin = useCallback(() => {
+    try {
+      localStorage.setItem(ADMIN_AUTH_KEY, "true");
+    } catch {
+      // Abaikan
+    }
+    setIsAdminAuth(true);
+  }, []);
+
+  const handleAdminLogout = useCallback(() => {
+    try {
+      localStorage.removeItem(ADMIN_AUTH_KEY);
+    } catch {
+      // Abaikan
+    }
+    setIsAdminAuth(false);
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
   const closeQuickView = useCallback(() => setQuickViewProduct(null), []);
@@ -282,170 +496,209 @@ export default function App() {
 
   return (
     <CurrencyProvider>
-      <BrowserRouter>
-        <ScrollToTop />
-        <div id="top" className="page-shell">
-          <a href="#main-content" className="skip-link">
-            Lewati ke konten utama
-          </a>
+      <ScrollToTop />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route
+            element={
+              <StorefrontLayout
+                storeName={adminSettings.storeName}
+                cartCount={cartCount}
+                openCart={openCart}
+                theme={theme}
+                toggleTheme={toggleTheme}
+                toastText={toastText}
+                setToastText={setToastText}
+                setIsCartOpen={setIsCartOpen}
+                isCartOpen={isCartOpen}
+                closeCart={closeCart}
+                cart={cart}
+                updateQuantity={updateQuantity}
+                removeFromCart={removeFromCart}
+                clearCart={clearCart}
+                promoCode={promoCode}
+                setPromoCode={setPromoCode}
+                clearPromo={clearPromo}
+                quickViewProduct={quickViewProduct}
+                closeQuickView={closeQuickView}
+                addToCart={addToCart}
+                quickViewCartQty={quickViewCartQty}
+              />
+            }
+          >
+            <Route
+              path="/"
+              element={
+                <HomePage
+                  products={products}
+                  articles={articles}
+                  isLoading={isLoadingProducts}
+                  error={productsError}
+                  onAddToCart={addToCart}
+                  cartItems={cart}
+                  wishlistIds={wishlistIds}
+                  onToggleWishlist={toggleWishlist}
+                  onQuickView={setQuickViewProduct}
+                />
+              }
+            />
+            <Route
+              path="/catalog"
+              element={
+                <CatalogPage
+                  products={products}
+                  totalProducts={totalProducts}
+                  isLoading={isLoadingProducts}
+                  isLoadingMore={isLoadingMore}
+                  error={productsError}
+                  onLoadMore={handleLoadMoreProducts}
+                  onAddToCart={addToCart}
+                  cartItems={cart}
+                  wishlistIds={wishlistIds}
+                  onToggleWishlist={toggleWishlist}
+                  onQuickView={setQuickViewProduct}
+                />
+              }
+            />
+            <Route
+              path="/product/:id"
+              element={
+                <ProductDetailPage
+                  products={products}
+                  onAddToCart={addToCart}
+                  wishlistIds={wishlistIds}
+                  onToggleWishlist={toggleWishlist}
+                  onQuickView={setQuickViewProduct}
+                />
+              }
+            />
+            <Route
+              path="/cart"
+              element={
+                <CartPage
+                  cart={cart}
+                  onUpdateQty={updateQuantity}
+                  onRemove={removeFromCart}
+                  promoCode={promoCode}
+                  onApplyPromo={setPromoCode}
+                  onRemovePromo={clearPromo}
+                />
+              }
+            />
+            <Route
+              path="/checkout"
+              element={
+                <CheckoutPage
+                  cart={cart}
+                  onClearCart={clearCart}
+                  promoCode={promoCode}
+                />
+              }
+            />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route
+              path="/journal"
+              element={<JournalPage products={products} articles={articles} />}
+            />
+            <Route
+              path="/journal/:slug"
+              element={<JournalPage products={products} articles={articles} />}
+            />
+            <Route path="*" element={<NotFound />} />
+          </Route>
 
-          <Navbar
-            brandName="IGAS ATELIER"
-            cartCount={cartCount}
-            onCartClick={openCart}
-            theme={theme}
-            onToggleTheme={toggleTheme}
+          <Route
+            path="/login"
+            element={
+              isAdminAuth ? (
+                <Navigate to="/admin" replace />
+              ) : (
+                <Login onLogin={handleAdminLogin} />
+              )
+            }
           />
 
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route
-                path="/"
-                element={
-                  <HomePage
-                    products={products}
-                    isLoading={isLoadingProducts}
-                    error={productsError}
-                    onAddToCart={addToCart}
-                    cartItems={cart}
-                    wishlistIds={wishlistIds}
-                    onToggleWishlist={toggleWishlist}
-                    onQuickView={setQuickViewProduct}
-                  />
-                }
-              />
-              <Route
-                path="/catalog"
-                element={
-                  <CatalogPage
-                    products={products}
-                    totalProducts={totalProducts}
-                    isLoading={isLoadingProducts}
-                    isLoadingMore={isLoadingMore}
-                    error={productsError}
-                    onLoadMore={handleLoadMoreProducts}
-                    onAddToCart={addToCart}
-                    cartItems={cart}
-                    wishlistIds={wishlistIds}
-                    onToggleWishlist={toggleWishlist}
-                    onQuickView={setQuickViewProduct}
-                  />
-                }
-              />
-              <Route
-                path="/product/:id"
-                element={
-                  <ProductDetailPage
-                    products={products}
-                    onAddToCart={addToCart}
-                    wishlistIds={wishlistIds}
-                    onToggleWishlist={toggleWishlist}
-                    onQuickView={setQuickViewProduct}
-                  />
-                }
-              />
-              <Route
-                path="/cart"
-                element={
-                  <CartPage
-                    cart={cart}
-                    onUpdateQty={updateQuantity}
-                    onRemove={removeFromCart}
-                    promoCode={promoCode}
-                    onApplyPromo={setPromoCode}
-                    onRemovePromo={clearPromo}
-                  />
-                }
-              />
-              <Route
-                path="/checkout"
-                element={
-                  <CheckoutPage
-                    cart={cart}
-                    onClearCart={clearCart}
-                    promoCode={promoCode}
-                  />
-                }
-              />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route
-                path="/journal"
-                element={<JournalPage products={products} />}
-              />
-              <Route
-                path="/journal/:slug"
-                element={<JournalPage products={products} />}
-              />
-              <Route
-                path="/admin"
-                element={
-                  <AdminPage
-                    products={products}
-                    onAddProduct={addProduct}
-                    onUpdateProduct={updateProduct}
-                    onDeleteProduct={deleteProduct}
-                    onResetProducts={resetProducts}
-                  />
-                }
-              />
-              <Route
-                path="*"
-                element={
-                  <HomePage
-                    products={products}
-                    totalProducts={totalProducts}
-                    isLoading={isLoadingProducts}
-                    isLoadingMore={isLoadingMore}
-                    error={productsError}
-                    onLoadMore={handleLoadMoreProducts}
-                    onAddToCart={addToCart}
-                    cartItems={cart}
-                    wishlistIds={wishlistIds}
-                    onToggleWishlist={toggleWishlist}
-                    onQuickView={setQuickViewProduct}
-                  />
-                }
-              />
-            </Routes>
-          </Suspense>
-
-          <Footer cartCount={cartCount} />
-
-          {toastText && (
-            <div className="cart-toast" role="status" aria-live="polite">
-              <span>{toastText}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setToastText("");
-                  setIsCartOpen(true);
-                }}
-              >
-                Lihat Keranjang
-              </button>
-            </div>
-          )}
-
-          <CartDrawer
-            isOpen={isCartOpen}
-            onClose={closeCart}
-            items={cart}
-            onUpdateQty={updateQuantity}
-            onRemoveItem={removeFromCart}
-            onClearCart={clearCart}
-            promoCode={promoCode}
-            onApplyPromo={setPromoCode}
-            onRemovePromo={clearPromo}
-          />
-
-          <ProductModal
-            product={quickViewProduct}
-            onClose={closeQuickView}
-            onAddToCart={addToCart}
-            cartQuantity={quickViewCartQty}
-          />
-        </div>
-      </BrowserRouter>
+          <Route
+            path="/admin"
+            element={
+              <RequireAdminAuth isAllowed={isAdminAuth}>
+                <AdminLayout
+                  storeName={adminSettings.storeName}
+                  lowStockCount={lowStockCount}
+                  theme={theme}
+                  onToggleTheme={toggleTheme}
+                  onLogout={handleAdminLogout}
+                />
+              </RequireAdminAuth>
+            }
+          >
+            <Route
+              index
+              element={
+                <Dashboard
+                  products={products}
+                  articles={articles}
+                  lowStockLimit={adminSettings.lowStockLimit}
+                />
+              }
+            />
+            <Route
+              path="products"
+              element={
+                <Products
+                  products={products}
+                  lowStockLimit={adminSettings.lowStockLimit}
+                  onAddProduct={addProduct}
+                  onUpdateProduct={updateProduct}
+                  onDeleteProduct={deleteProduct}
+                  onResetProducts={resetProducts}
+                />
+              }
+            />
+            <Route
+              path="products/:id"
+              element={
+                <ProductDetail
+                  products={products}
+                  lowStockLimit={adminSettings.lowStockLimit}
+                  onUpdateProduct={updateProduct}
+                  onDeleteProduct={deleteProduct}
+                />
+              }
+            />
+            <Route
+              path="articles"
+              element={
+                <Articles
+                  articles={articles}
+                  onAddArticle={addArticle}
+                  onDeleteArticle={deleteArticle}
+                  onResetArticles={resetArticles}
+                />
+              }
+            />
+            <Route
+              path="reports"
+              element={
+                <Reports
+                  products={products}
+                  lowStockLimit={adminSettings.lowStockLimit}
+                />
+              }
+            />
+            <Route
+              path="settings"
+              element={
+                <Settings
+                  settings={adminSettings}
+                  onUpdateSettings={setAdminSettings}
+                />
+              }
+            />
+            <Route path="*" element={<AdminNotFound />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </CurrencyProvider>
   );
 }

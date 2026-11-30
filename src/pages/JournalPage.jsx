@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useCurrency } from "../context/CurrencyContext";
-import { articles } from "../data/articles";
+import { articles as fallbackArticles } from "../data/articles";
 import { products as fallbackWatches } from "../data/product";
 
 const DEFAULT_TILT = { rx: 0, ry: 0, glareX: 50, glareY: 30 };
 
-export default function JournalPage({ products = [] }) {
+export default function JournalPage({
+  products = [],
+  articles = fallbackArticles,
+}) {
   const { slug } = useParams();
   const { formatPrice } = useCurrency();
   const [tiltState, setTiltState] = useState({ slug, ...DEFAULT_TILT });
@@ -34,7 +37,7 @@ export default function JournalPage({ products = [] }) {
   const activeArticle = useMemo(() => {
     if (!slug) return null;
     return articles.find((item) => item.slug === slug) || null;
-  }, [slug]);
+  }, [slug, articles]);
 
   const relatedWatches = useMemo(() => {
     if (!activeArticle) return [];
@@ -46,7 +49,7 @@ export default function JournalPage({ products = [] }) {
   const otherArticles = useMemo(() => {
     if (!activeArticle) return articles.slice(1);
     return articles.filter((item) => item.slug !== activeArticle.slug);
-  }, [activeArticle]);
+  }, [activeArticle, articles]);
 
   if (slug && !activeArticle) {
     return (

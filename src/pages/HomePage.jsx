@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import FlashCountdown from "../components/FlashCountdown";
 import ProductCard from "../components/ProductCard";
 import { useCurrency } from "../context/CurrencyContext";
-import { articles } from "../data/articles";
+import { articles as fallbackArticles } from "../data/articles";
 
 function formatCategoryLabel(category) {
   return category
@@ -14,6 +14,7 @@ function formatCategoryLabel(category) {
 
 export default function HomePage({
   products = [],
+  articles = fallbackArticles,
   isLoading = false,
   error = "",
   onAddToCart,
@@ -372,17 +373,19 @@ export default function HomePage({
               </p>
 
               <p className="home-journal-lead__excerpt">
-                {articles[0].sections[0]?.body}
+                {articles[0].sections?.[0]?.body || articles[0].excerpt}
               </p>
 
-              <dl className="home-journal-lead__specs">
-                {articles[0].keySpecs.map((spec) => (
-                  <div key={spec.label}>
-                    <dt>{spec.label}</dt>
-                    <dd>{spec.value}</dd>
-                  </div>
-                ))}
-              </dl>
+              {articles[0].keySpecs?.length > 0 && (
+                <dl className="home-journal-lead__specs">
+                  {articles[0].keySpecs.map((spec) => (
+                    <div key={spec.label}>
+                      <dt>{spec.label}</dt>
+                      <dd>{spec.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
 
               <div className="home-journal-lead__footer">
                 <div className="home-journal-lead__author">
