@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useCurrency } from "../context/CurrencyContext";
+import { useLanguage } from "../context/LanguageContext";
 import { articles as fallbackArticles } from "../data/articles";
 import { products as fallbackWatches } from "../data/product";
+import { localizeArticle } from "../data/translations";
 
 const DEFAULT_TILT = { rx: 0, ry: 0, glareX: 50, glareY: 30 };
 
@@ -12,8 +14,31 @@ export default function JournalPage({
 }) {
   const { slug } = useParams();
   const { formatPrice } = useCurrency();
+  const { lang, t } = useLanguage();
   const [tiltState, setTiltState] = useState({ slug, ...DEFAULT_TILT });
+  const [readProgress, setReadProgress] = useState(0);
   const tilt = tiltState.slug === slug ? tiltState : DEFAULT_TILT;
+
+  useEffect(() => {
+    if (!slug) return;
+    const updateProgress = () => {
+      const docHeight =
+        document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight <= 0) {
+        setReadProgress(0);
+        return;
+      }
+      setReadProgress(Math.min(1, Math.max(0, window.scrollY / docHeight)));
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    return () => window.removeEventListener("scroll", updateProgress);
+  }, [slug]);
+
+  const localizedArticles = useMemo(
+    () => articles.map((item) => localizeArticle(item, lang)),
+    [articles, lang]
+  );
 
   const handleHeroMouseMove = (event) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -36,8 +61,8 @@ export default function JournalPage({
 
   const activeArticle = useMemo(() => {
     if (!slug) return null;
-    return articles.find((item) => item.slug === slug) || null;
-  }, [slug, articles]);
+    return localizedArticles.find((item) => item.slug === slug) || null;
+  }, [slug, localizedArticles]);
 
   const relatedWatches = useMemo(() => {
     if (!activeArticle) return [];
@@ -47,33 +72,48 @@ export default function JournalPage({
   }, [activeArticle, catalogSource]);
 
   const otherArticles = useMemo(() => {
-    if (!activeArticle) return articles.slice(1);
-    return articles.filter((item) => item.slug !== activeArticle.slug);
-  }, [activeArticle, articles]);
+    if (!activeArticle) return localizedArticles.slice(1);
+    return localizedArticles.filter((item) => item.slug !== activeArticle.slug);
+  }, [activeArticle, localizedArticles]);
 
   if (slug && !activeArticle) {
     return (
       <main id="main-content" className="catalog-container">
         <div className="detail-breadcrumb">
-          <Link to="/journal">← Kembali ke Jurnal Horologi</Link>
+          <Link to="/journal">
+            {t("← Kembali ke Jurnal Horologi", "← 返回腕表志列表", "← Back to Horology Journal")}
+          </Link>
         </div>
         <div className="state-box" role="alert">
-          <h2>Catatan tidak ditemukan</h2>
-          <p>Artikel yang Anda cari tidak tersedia di arsip kami.</p>
+          <h2>{t("Catatan tidak ditemukan", "未找到该篇文章", "Note not found")}</h2>
+          <p>
+            {t(
+              "Artikel yang Anda cari tidak tersedia di arsip kami.",
+              "您查找的文章暂未收录于本档案馆。",
+              "The article you are looking for is not available in our archive."
+            )}
+          </p>
           <Link to="/journal" className="state-box__btn">
-            Lihat Semua Catatan
+            {t("Lihat Semua Catatan", "查看全部文章", "View All Notes")}
           </Link>
         </div>
       </main>
     );
   }
 
-  // Tampilan Baca Artikel Lengkap (/journal/:slug)
   if (activeArticle) {
     return (
       <main id="main-content" className="catalog-container">
+        <div className="reading-progress-track" aria-hidden="true">
+          <div
+            className="reading-progress-bar"
+            style={{ transform: `scaleX(${slug ? readProgress : 0})` }}
+          />
+        </div>
         <div className="detail-breadcrumb">
-          <Link to="/journal">← Kembali ke Jurnal Horologi</Link>
+          <Link to="/journal">
+            {t("← Kembali ke Jurnal Horologi", "← 返回腕表志列表", "← Back to Horology Journal")}
+          </Link>
         </div>
 
         <article className="journal-reader">
@@ -108,7 +148,11 @@ export default function JournalPage({
                   >
                     <div className="detail-3d-hud">
                       <span className="detail-3d-hud__badge">
-                        3D TECHNICAL VISUAL · GERAKKAN KURSOR
+                        {t(
+                          "3D TECHNICAL VISUAL · GERAKKAN KURSOR",
+                          "3D 技术实拍图 · 移动光标交互",
+                          "3D TECHNICAL VISUAL · MOVE CURSOR"
+                        )}
                       </span>
                       {(tilt.rx !== 0 || tilt.ry !== 0) && (
                         <span className="detail-3d-hud__coords">
@@ -156,15 +200,21 @@ export default function JournalPage({
               {activeArticle.pullQuote && (
                 <blockquote className="journal-pullquote">
                   <p>&ldquo;{activeArticle.pullQuote}&rdquo;</p>
-                  <cite>— {activeArticle.author}, Meja Servis Senopati</cite>
+                  <cite>
+                    — {activeArticle.author},{" "}
+                    {t("Meja Servis Senopati", "Senopati 制表维修室", "Senopati Service Bench")}
+                  </cite>
                 </blockquote>
               )}
             </div>
 
-            <aside className="journal-reader__aside" aria-label="Ringkasan teknis">
+            <aside
+              className="journal-reader__aside"
+              aria-label={t("Ringkasan teknis", "技术参数摘要", "Technical summary")}
+            >
               {activeArticle.keySpecs?.length > 0 && (
                 <div className="journal-spec-box">
-                  <h2>Parameter Teknis</h2>
+                  <h2>{t("Parameter Teknis", "核心技术参数", "Technical Parameters")}</h2>
                   <dl>
                     {activeArticle.keySpecs.map((spec) => (
                       <div key={spec.label}>
@@ -178,7 +228,7 @@ export default function JournalPage({
 
               {relatedWatches.length > 0 && (
                 <div className="journal-related-box">
-                  <h2>Referensi Terkait di Katalog</h2>
+                  <h2>{t("Referensi Terkait di Katalog", "相关馆藏表款", "Related Catalog References")}</h2>
                   <div className="journal-related-list">
                     {relatedWatches.map((watch) => (
                       <Link
@@ -217,8 +267,16 @@ export default function JournalPage({
         >
           <div className="deals-head">
             <div>
-              <h2 id="more-journal-heading">Catatan Lain dari Meja Servis</h2>
-              <span>Arsip panduan teknis dan ergonomi jam tangan</span>
+              <h2 id="more-journal-heading">
+                {t("Catatan Lain dari Meja Servis", "更多制表工坊手记", "More Service Bench Notes")}
+              </h2>
+              <span>
+                {t(
+                  "Arsip panduan teknis dan ergonomi jam tangan",
+                  "机械表保养、佩戴比例与材质档案",
+                  "Archive of technical horology & ergonomics guides"
+                )}
+              </span>
             </div>
           </div>
 
@@ -231,7 +289,9 @@ export default function JournalPage({
                     className="journal-card__media"
                     aria-label={item.title}
                   >
-                    <span className="journal-3d-badge">3D RENDER</span>
+                    <span className="journal-3d-badge">
+                      {t("3D RENDER", "3D 渲染图", "3D RENDER")}
+                    </span>
                     <img
                       src={item.coverImage}
                       alt={item.imageAlt || item.title}
@@ -250,9 +310,14 @@ export default function JournalPage({
                 </h3>
                 <p className="journal-card__excerpt">{item.excerpt}</p>
                 <div className="journal-card__footer">
-                  <span>Oleh {item.author}</span>
-                  <Link to={`/journal/${item.slug}`} className="journal-card__link">
-                    Baca Catatan →
+                  <span>
+                    {t(`Oleh ${item.author}`, `作者：${item.author}`, `By ${item.author}`)}
+                  </span>
+                  <Link
+                    to={`/journal/${item.slug}`}
+                    className="journal-card__link"
+                  >
+                    {t("Baca Catatan →", "阅读全文 →", "Read Note →")}
                   </Link>
                 </div>
               </article>
@@ -263,118 +328,141 @@ export default function JournalPage({
     );
   }
 
-  // Tampilan Indeks Jurnal (/journal)
-  const leadArticle = articles[0];
-  const secondaryArticles = articles.slice(1);
+  const leadArticle = localizedArticles[0];
+  const secondaryArticles = localizedArticles.slice(1);
   const leadWatches = catalogSource.filter((w) =>
-    leadArticle.relatedSkus?.includes(w.sku)
+    leadArticle?.relatedSkus?.includes(w.sku)
   );
 
   return (
     <main id="main-content" className="catalog-container">
       <div className="detail-breadcrumb">
-        <Link to="/">← Kembali ke Beranda</Link>
+        <Link to="/">{t("← Kembali ke Beranda", "← 返回首页", "← Back to Home")}</Link>
       </div>
 
       <div className="catalog-head">
         <div className="catalog-head__left">
-          <h1 className="catalog-heading">Jurnal &amp; Catatan Meja Servis</h1>
+          <h1 className="catalog-heading">
+            {t("Jurnal & Catatan Meja Servis", "制表工坊日志", "Journal & Service Bench Notes")}
+          </h1>
           <p className="catalog-lead">
-            Tulisan teknis dari watchmaker dan kurator kami di Galeri Senopati
-            mengenai proporsi casing, kaliber mesin, dan perawatan harian.
+            {t(
+              "Tulisan teknis dari watchmaker dan kurator kami di Galeri Senopati mengenai proporsi casing, kaliber mesin, dan perawatan harian.",
+              "由 Senopati 画廊制表技师与策展团队撰写的表壳比例、机芯技术与日常养护专栏。",
+              "Technical writings from our Galeri Senopati watchmakers and curators on case proportions, calibres, and daily watch care."
+            )}
           </p>
         </div>
       </div>
 
-      {/* Artikel Utama (Lead Feature) */}
-      <section className="journal-lead-card" aria-label="Artikel utama">
-        <div className="journal-lead-card__content">
-          <div className="journal-reader__kicker">
-            <span>Laporan Utama</span>
-            <span aria-hidden="true">·</span>
-            <span>{leadArticle.category}</span>
-            <span aria-hidden="true">·</span>
-            <span>{leadArticle.readTime}</span>
-          </div>
-
-          <h2>
-            <Link to={`/journal/${leadArticle.slug}`}>{leadArticle.title}</Link>
-          </h2>
-          <p className="journal-lead-card__subtitle">{leadArticle.subtitle}</p>
-          <p className="journal-lead-card__excerpt">{leadArticle.excerpt}</p>
-
-          <div className="journal-lead-card__meta">
-            <div>
-              <strong>{leadArticle.author}</strong>
-              <span>{leadArticle.authorRole}</span>
+      {leadArticle && (
+        <section
+          className="journal-lead-card"
+          aria-label={t("Artikel utama", "重点专栏", "Featured article")}
+        >
+          <div className="journal-lead-card__content">
+            <div className="journal-reader__kicker">
+              <span>{t("Laporan Utama", "重点报告", "Featured Report")}</span>
+              <span aria-hidden="true">·</span>
+              <span>{leadArticle.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>{leadArticle.readTime}</span>
             </div>
-            <Link to={`/journal/${leadArticle.slug}`} className="hero-btn-primary">
-              Baca Laporan Lengkap
-            </Link>
-          </div>
-        </div>
 
-        <div className="journal-lead-card__side">
-          {leadArticle.coverImage && (
-            <Link
-              to={`/journal/${leadArticle.slug}`}
-              className="journal-lead-card__media"
-              aria-label={`Lihat visual 3D ${leadArticle.title}`}
-            >
-              <span className="journal-3d-badge">3D STUDIO VISUAL</span>
-              <img
-                src={leadArticle.coverImage}
-                alt={leadArticle.imageAlt || leadArticle.title}
-                width="640"
-                height="380"
-              />
-            </Link>
-          )}
+            <h2>
+              <Link to={`/journal/${leadArticle.slug}`}>
+                {leadArticle.title}
+              </Link>
+            </h2>
+            <p className="journal-lead-card__subtitle">
+              {leadArticle.subtitle}
+            </p>
+            <p className="journal-lead-card__excerpt">{leadArticle.excerpt}</p>
 
-          <div className="journal-spec-box">
-            <h3>Data Pengukuran Galeri</h3>
-            <dl>
-              {leadArticle.keySpecs.map((spec) => (
-                <div key={spec.label}>
-                  <dt>{spec.label}</dt>
-                  <dd>{spec.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          {leadWatches.length > 0 && (
-            <div className="journal-lead-watches">
-              <span className="journal-lead-watches__label">
-                Model yang Diuji dalam Artikel (3D View):
-              </span>
-              <div className="journal-lead-watches__row">
-                {leadWatches.map((w) => (
-                  <Link
-                    key={w.id}
-                    to={`/product/${w.id}`}
-                    className="journal-mini-watch"
-                  >
-                    <img
-                      src={w.images?.[1] || w.thumbnail}
-                      alt={w.title}
-                      width="48"
-                      height="48"
-                    />
-                    <div>
-                      <strong>{w.brand}</strong>
-                      <span>{w.caseSize}</span>
-                    </div>
-                  </Link>
-                ))}
+            <div className="journal-lead-card__meta">
+              <div>
+                <strong>{leadArticle.author}</strong>
+                <span>{leadArticle.authorRole}</span>
               </div>
+              <Link
+                to={`/journal/${leadArticle.slug}`}
+                className="hero-btn-primary"
+              >
+                {t("Baca Laporan Lengkap", "阅读完整报告", "Read Full Report")}
+              </Link>
             </div>
-          )}
-        </div>
-      </section>
+          </div>
 
-      {/* Daftar Artikel Lainnya */}
-      <section className="journal-more-section" aria-label="Daftar artikel">
+          <div className="journal-lead-card__side">
+            {leadArticle.coverImage && (
+              <Link
+                to={`/journal/${leadArticle.slug}`}
+                className="journal-lead-card__media"
+                aria-label={leadArticle.title}
+              >
+                <span className="journal-3d-badge">
+                  {t("3D STUDIO VISUAL", "3D 棚拍图解", "3D STUDIO VISUAL")}
+                </span>
+                <img
+                  src={leadArticle.coverImage}
+                  alt={leadArticle.imageAlt || leadArticle.title}
+                  width="640"
+                  height="380"
+                />
+              </Link>
+            )}
+
+            <div className="journal-spec-box">
+              <h3>{t("Data Pengukuran Galeri", "画廊实测数据", "Gallery Bench Measurements")}</h3>
+              <dl>
+                {leadArticle.keySpecs.map((spec) => (
+                  <div key={spec.label}>
+                    <dt>{spec.label}</dt>
+                    <dd>{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            {leadWatches.length > 0 && (
+              <div className="journal-lead-watches">
+                <span className="journal-lead-watches__label">
+                  {t(
+                    "Model yang Diuji dalam Artikel (3D View):",
+                    "文中实测表款（3D 视图）：",
+                    "Featured Models in Report (3D View):"
+                  )}
+                </span>
+                <div className="journal-lead-watches__row">
+                  {leadWatches.map((w) => (
+                    <Link
+                      key={w.id}
+                      to={`/product/${w.id}`}
+                      className="journal-mini-watch"
+                    >
+                      <img
+                        src={w.images?.[1] || w.thumbnail}
+                        alt={w.title}
+                        width="48"
+                        height="48"
+                      />
+                      <div>
+                        <strong>{w.brand}</strong>
+                        <span>{w.caseSize}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section
+        className="journal-more-section"
+        aria-label={t("Daftar artikel", "文章列表", "Articles list")}
+      >
         <div className="journal-cards-grid">
           {secondaryArticles.map((item) => (
             <article key={item.slug} className="journal-card">
@@ -384,7 +472,9 @@ export default function JournalPage({
                   className="journal-card__media"
                   aria-label={item.title}
                 >
-                  <span className="journal-3d-badge">3D RENDER</span>
+                  <span className="journal-3d-badge">
+                    {t("3D RENDER", "3D 渲染图", "3D RENDER")}
+                  </span>
                   <img
                     src={item.coverImage}
                     alt={item.imageAlt || item.title}
@@ -414,8 +504,11 @@ export default function JournalPage({
                 <span>
                   {item.author} · {item.readTime}
                 </span>
-                <Link to={`/journal/${item.slug}`} className="journal-card__link">
-                  Baca Catatan →
+                <Link
+                  to={`/journal/${item.slug}`}
+                  className="journal-card__link"
+                >
+                  {t("Baca Catatan →", "阅读全文 →", "Read Note →")}
                 </Link>
               </div>
             </article>

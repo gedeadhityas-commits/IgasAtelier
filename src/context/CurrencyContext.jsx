@@ -7,11 +7,13 @@ import {
   useState,
 } from "react";
 import {
+  USD_TO_CNY_RATE,
   USD_TO_IDR_RATE,
   formatPrice as formatCurrencyValue,
 } from "../utils/currency";
 
 const CURRENCY_STORAGE_KEY = "igas-store-currency-v1";
+const SUPPORTED_CURRENCIES = ["USD", "IDR", "CNY"];
 
 const CurrencyContext = createContext({
   currency: "USD",
@@ -19,12 +21,13 @@ const CurrencyContext = createContext({
   toggleCurrency: () => {},
   formatPrice: (amount) => formatCurrencyValue(amount, "USD"),
   rate: USD_TO_IDR_RATE,
+  cnyRate: USD_TO_CNY_RATE,
 });
 
 function loadStoredCurrency() {
   try {
     const raw = localStorage.getItem(CURRENCY_STORAGE_KEY);
-    return raw === "IDR" ? "IDR" : "USD";
+    return SUPPORTED_CURRENCIES.includes(raw) ? raw : "USD";
   } catch {
     return "USD";
   }
@@ -42,7 +45,10 @@ export function CurrencyProvider({ children }) {
   }, [currency]);
 
   const toggleCurrency = useCallback(() => {
-    setCurrency((prev) => (prev === "USD" ? "IDR" : "USD"));
+    setCurrency((prev) => {
+      const idx = SUPPORTED_CURRENCIES.indexOf(prev);
+      return SUPPORTED_CURRENCIES[(idx + 1) % SUPPORTED_CURRENCIES.length];
+    });
   }, []);
 
   const formatPrice = useCallback(
@@ -57,6 +63,7 @@ export function CurrencyProvider({ children }) {
       toggleCurrency,
       formatPrice,
       rate: USD_TO_IDR_RATE,
+      cnyRate: USD_TO_CNY_RATE,
     }),
     [currency, toggleCurrency, formatPrice]
   );

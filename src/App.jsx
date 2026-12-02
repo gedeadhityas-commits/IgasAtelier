@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Link,
   Navigate,
   Outlet,
   Route,
@@ -7,11 +8,14 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import BackToTop from "./components/BackToTop";
 import CartDrawer from "./components/CartDrawer";
+import CommandPaletteModal from "./components/CommandPaletteModal";
 import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import ProductModal from "./components/ProductModal";
 import { CurrencyProvider } from "./context/CurrencyContext";
+import { useLanguage } from "./context/LanguageContext";
 import { articles as initialArticles } from "./data/articles";
 import { products as initialWatches } from "./data/product";
 import AdminLayout from "./layouts/AdminLayout";
@@ -30,6 +34,7 @@ const Settings = lazy(() => import("./pages/admin/Settings"));
 const CartPage = lazy(() => import("./pages/CartPage"));
 const CatalogPage = lazy(() => import("./pages/CatalogPage"));
 const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
+const ComparePage = lazy(() => import("./pages/ComparePage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const JournalPage = lazy(() => import("./pages/JournalPage"));
 const ProductDetailPage = lazy(() => import("./pages/ProductDetailPage"));
@@ -62,6 +67,7 @@ function RouteFallback() {
 function StorefrontLayout({
   storeName,
   cartCount,
+  wishlistCount,
   openCart,
   theme,
   toggleTheme,
@@ -81,17 +87,32 @@ function StorefrontLayout({
   closeQuickView,
   addToCart,
   quickViewCartQty,
+  compareWatches,
+  compareIds,
+  toggleCompare,
+  removeCompare,
+  clearCompare,
+  isCommandOpen,
+  openCommand,
+  closeCommand,
+  products,
+  articles,
 }) {
+  const { t } = useLanguage();
+
   return (
     <div id="top" className="page-shell">
       <a href="#main-content" className="skip-link">
-        Lewati ke konten utama
+        {t("Lewati ke konten utama", "跳至主要内容", "Skip to main content")}
       </a>
 
       <Navbar
         brandName={storeName.toUpperCase()}
         cartCount={cartCount}
+        wishlistCount={wishlistCount}
+        compareCount={compareWatches.length}
         onCartClick={openCart}
+        onOpenCommand={openCommand}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
@@ -99,6 +120,61 @@ function StorefrontLayout({
       <Outlet />
 
       <Footer cartCount={cartCount} />
+
+      <BackToTop />
+
+      {compareWatches.length > 0 && (
+        <aside
+          className="compare-dock"
+          aria-label={t(
+            "Daftar perbandingan cepat",
+            "快速对比栏",
+            "Quick comparison dock"
+          )}
+        >
+          <div className="compare-dock__thumbs">
+            {compareWatches.map((w) => (
+              <div key={w.id} className="compare-dock__chip">
+                <img src={w.thumbnail} alt="" width="28" height="28" />
+                <span>{w.brand}</span>
+                <button
+                  type="button"
+                  onClick={() => removeCompare(w.id)}
+                  aria-label={t(
+                    `Hapus ${w.title} dari perbandingan`,
+                    `将 ${w.title} 移出对比`,
+                    `Remove ${w.title} from compare`
+                  )}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="compare-dock__actions">
+            <Link to="/compare" className="compare-dock__cta">
+              {t(
+                `Buka Bandingkan (${compareWatches.length}/3) →`,
+                `前往对比页 (${compareWatches.length}/3) →`,
+                `Open Compare (${compareWatches.length}/3) →`
+              )}
+            </Link>
+            <button
+              type="button"
+              className="compare-dock__clear"
+              onClick={clearCompare}
+              aria-label={t(
+                "Kosongkan perbandingan",
+                "清空对比",
+                "Clear comparison"
+              )}
+            >
+              {t("Bersihkan", "清空", "Clear")}
+            </button>
+          </div>
+        </aside>
+      )}
 
       {toastText && (
         <div className="cart-toast" role="status" aria-live="polite">
@@ -110,7 +186,7 @@ function StorefrontLayout({
               setIsCartOpen(true);
             }}
           >
-            Lihat Keranjang
+            {t("Lihat Keranjang", "查看购物车", "View Cart")}
           </button>
         </div>
       )}
@@ -132,6 +208,21 @@ function StorefrontLayout({
         onClose={closeQuickView}
         onAddToCart={addToCart}
         cartQuantity={quickViewCartQty}
+        isCompared={
+          quickViewProduct ? compareIds.includes(quickViewProduct.id) : false
+        }
+        onToggleCompare={toggleCompare}
+      />
+
+      <CommandPaletteModal
+        isOpen={isCommandOpen}
+        onClose={closeCommand}
+        products={products}
+        articles={articles}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenCart={openCart}
+        compareCount={compareWatches.length}
       />
     </div>
   );
@@ -139,6 +230,8 @@ function StorefrontLayout({
 
 const CART_STORAGE_KEY = "igas-store-cart-v1";
 const WISHLIST_STORAGE_KEY = "igas-store-wishlist-v1";
+const COMPARE_STORAGE_KEY = "igas-store-compare-v1";
+const RECENT_STORAGE_KEY = "igas-store-recent-v1";
 const PRODUCTS_STORAGE_KEY = "igas-atelier-products-v3";
 const ARTICLES_STORAGE_KEY = "igas-atelier-articles-v1";
 const SETTINGS_STORAGE_KEY = "igas-admin-settings-v1";
@@ -232,6 +325,17 @@ function loadStoredProducts() {
   }
 }
 
+function loadStoredIdList(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function loadStoredTheme() {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
@@ -243,6 +347,7 @@ function loadStoredTheme() {
 
 export default function App() {
   const navigate = useNavigate();
+  const { lang, isZh } = useLanguage();
   const [initialStoredProducts] = useState(loadStoredProducts);
   const [products, setProducts] = useState(
     initialStoredProducts || initialWatches
@@ -253,10 +358,17 @@ export default function App() {
   const [adminSettings, setAdminSettings] = useState(loadStoredSettings);
   const [cart, setCart] = useState(loadStoredCart);
   const [wishlistIds, setWishlistIds] = useState(loadStoredWishlist);
+  const [compareIds, setCompareIds] = useState(() =>
+    loadStoredIdList(COMPARE_STORAGE_KEY).slice(0, 3)
+  );
+  const [recentIds, setRecentIds] = useState(() =>
+    loadStoredIdList(RECENT_STORAGE_KEY).slice(0, 4)
+  );
   const [promoCode, setPromoCode] = useState("");
   const [theme, setTheme] = useState(loadStoredTheme);
   const [isAdminAuth, setIsAdminAuth] = useState(loadAdminAuth);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [toastText, setToastText] = useState("");
   const totalProducts = products.length;
@@ -316,6 +428,33 @@ export default function App() {
       // Abaikan
     }
   }, [wishlistIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
+    } catch {
+      // Abaikan
+    }
+  }, [compareIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentIds));
+    } catch {
+      // Abaikan
+    }
+  }, [recentIds]);
+
+  useEffect(() => {
+    function handleCommandKey(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setIsCommandOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", handleCommandKey);
+    return () => window.removeEventListener("keydown", handleCommandKey);
+  }, []);
 
   useEffect(() => {
     if (!toastText) return;
@@ -421,12 +560,20 @@ export default function App() {
 
     if (added) {
       setToastText(
-        addQty > 1
+        isZh
+          ? addQty > 1
+            ? `已将 ${addQty} 枚 ${product.title} 加入购物车。`
+            : `已将 ${product.title} 加入购物车。`
+          : lang === "en"
+          ? addQty > 1
+            ? `${addQty}x ${product.title} added to cart.`
+            : `${product.title} added to cart.`
+          : addQty > 1
           ? `${addQty}x ${product.title} berhasil ditambahkan ke keranjang.`
           : `${product.title} berhasil ditambahkan ke keranjang.`
       );
     }
-  }, []);
+  }, [isZh, lang]);
 
   const removeFromCart = useCallback((productId) => {
     setCart((prev) => prev.filter((item) => item.id !== productId));
@@ -466,6 +613,75 @@ export default function App() {
     );
   }, []);
 
+  const toggleCompare = useCallback(
+    (productId) => {
+      setCompareIds((prev) => {
+        if (prev.includes(productId)) {
+          return prev.filter((id) => id !== productId);
+        }
+        if (prev.length >= 3) {
+          setToastText(
+            isZh
+              ? "最多可同时对比 3 枚腕表。"
+              : lang === "en"
+              ? "You can compare up to 3 watches at once."
+              : "Maksimal 3 jam tangan dapat dibandingkan sekaligus."
+          );
+          return [...prev.slice(1), productId];
+        }
+        return [...prev, productId];
+      });
+    },
+    [isZh, lang]
+  );
+
+  const removeCompare = useCallback((productId) => {
+    setCompareIds((prev) => prev.filter((id) => id !== productId));
+  }, []);
+
+  const selectCompareSlotWatch = useCallback((newId, oldId) => {
+    setCompareIds((prev) => {
+      const cleaned = prev.filter((id) => id !== newId);
+      if (oldId !== undefined && oldId !== null) {
+        return cleaned.map((id) => (id === oldId ? newId : id)).slice(0, 3);
+      }
+      return [...cleaned, newId].slice(0, 3);
+    });
+  }, []);
+
+  const clearCompare = useCallback(() => {
+    setCompareIds([]);
+  }, []);
+
+  const recordViewedWatch = useCallback((productId) => {
+    if (productId === undefined || productId === null) return;
+    setRecentIds((prev) =>
+      [productId, ...prev.filter((id) => String(id) !== String(productId))].slice(
+        0,
+        4
+      )
+    );
+  }, []);
+
+  const compareWatches = useMemo(
+    () =>
+      compareIds
+        .map((cid) => products.find((p) => String(p.id) === String(cid)))
+        .filter(Boolean),
+    [compareIds, products]
+  );
+
+  const recentWatches = useMemo(
+    () =>
+      recentIds
+        .map((rid) => products.find((p) => String(p.id) === String(rid)))
+        .filter(Boolean),
+    [recentIds, products]
+  );
+
+  const openCommand = useCallback(() => setIsCommandOpen(true), []);
+  const closeCommand = useCallback(() => setIsCommandOpen(false), []);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   }, []);
@@ -504,6 +720,7 @@ export default function App() {
               <StorefrontLayout
                 storeName={adminSettings.storeName}
                 cartCount={cartCount}
+                wishlistCount={wishlistIds.length}
                 openCart={openCart}
                 theme={theme}
                 toggleTheme={toggleTheme}
@@ -523,6 +740,16 @@ export default function App() {
                 closeQuickView={closeQuickView}
                 addToCart={addToCart}
                 quickViewCartQty={quickViewCartQty}
+                compareWatches={compareWatches}
+                compareIds={compareIds}
+                toggleCompare={toggleCompare}
+                removeCompare={removeCompare}
+                clearCompare={clearCompare}
+                isCommandOpen={isCommandOpen}
+                openCommand={openCommand}
+                closeCommand={closeCommand}
+                products={products}
+                articles={articles}
               />
             }
           >
@@ -538,6 +765,9 @@ export default function App() {
                   cartItems={cart}
                   wishlistIds={wishlistIds}
                   onToggleWishlist={toggleWishlist}
+                  compareIds={compareIds}
+                  onToggleCompare={toggleCompare}
+                  recentWatches={recentWatches}
                   onQuickView={setQuickViewProduct}
                 />
               }
@@ -556,6 +786,8 @@ export default function App() {
                   cartItems={cart}
                   wishlistIds={wishlistIds}
                   onToggleWishlist={toggleWishlist}
+                  compareIds={compareIds}
+                  onToggleCompare={toggleCompare}
                   onQuickView={setQuickViewProduct}
                 />
               }
@@ -568,6 +800,10 @@ export default function App() {
                   onAddToCart={addToCart}
                   wishlistIds={wishlistIds}
                   onToggleWishlist={toggleWishlist}
+                  compareIds={compareIds}
+                  onToggleCompare={toggleCompare}
+                  recentWatches={recentWatches}
+                  onRecordView={recordViewedWatch}
                   onQuickView={setQuickViewProduct}
                 />
               }
@@ -596,6 +832,19 @@ export default function App() {
               }
             />
             <Route path="/contact" element={<ContactPage />} />
+            <Route
+              path="/compare"
+              element={
+                <ComparePage
+                  products={products}
+                  compareWatches={compareWatches}
+                  onSelectSlotWatch={selectCompareSlotWatch}
+                  onRemoveWatch={removeCompare}
+                  onClearAll={clearCompare}
+                  onAddToCart={addToCart}
+                />
+              }
+            />
             <Route
               path="/journal"
               element={<JournalPage products={products} articles={articles} />}

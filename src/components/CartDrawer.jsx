@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCurrency } from "../context/CurrencyContext";
+import { useLanguage } from "../context/LanguageContext";
 import { calculateDiscountAmount, validatePromoCode } from "../utils/promo";
 
 const FREE_SHIPPING_THRESHOLD = 50;
@@ -17,9 +18,12 @@ export default function CartDrawer({
   onRemovePromo,
 }) {
   const { formatPrice } = useCurrency();
+  const { lang, t } = useLanguage();
   const dialogRef = useRef(null);
   const [promoInput, setPromoInput] = useState("");
   const [promoFeedback, setPromoFeedback] = useState(null);
+
+  const pressedOutsideRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -31,6 +35,29 @@ export default function CartDrawer({
       dialog.close();
     }
   }, [isOpen]);
+
+  const isPointerOutside = (event) => {
+    const dialog = dialogRef.current;
+    if (!dialog) return false;
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+
+  const handlePointerDown = (event) => {
+    pressedOutsideRef.current = isPointerOutside(event);
+  };
+
+  const handlePointerUp = (event) => {
+    if (pressedOutsideRef.current && isPointerOutside(event)) {
+      onClose();
+    }
+    pressedOutsideRef.current = false;
+  };
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce(
@@ -49,27 +76,33 @@ export default function CartDrawer({
     FREE_SHIPPING_THRESHOLD - netSubtotal
   );
 
-  const handleBackdropClick = (event) => {
-    if (event.target === dialogRef.current) {
-      onClose();
-    }
-  };
-
   const handlePromoSubmit = (event) => {
     event.preventDefault();
-    const result = validatePromoCode(promoInput);
+    const result = validatePromoCode(promoInput, lang);
     if (!result.valid) {
       setPromoFeedback({ type: "error", text: result.error });
       return;
     }
     const desc =
       result.promo.type === "percent"
-        ? `Diskon ${result.promo.value}%`
-        : `Potongan ${formatPrice(result.promo.value)}`;
+        ? t(
+            `Diskon ${result.promo.value}%`,
+            `立享 ${100 - result.promo.value === 90 ? "9折" : `${100 - result.promo.value}% 折扣`}`,
+            `${result.promo.value}% off`
+          )
+        : t(
+            `Potongan ${formatPrice(result.promo.value)}`,
+            `立减 ${formatPrice(result.promo.value)}`,
+            `${formatPrice(result.promo.value)} off`
+          );
     onApplyPromo?.(result.promo.code);
     setPromoFeedback({
       type: "success",
-      text: `Kode ${result.promo.code} diterapkan (${desc}).`,
+      text: t(
+        `Kode ${result.promo.code} diterapkan (${desc}).`,
+        `已应用优惠码 ${result.promo.code}（${desc}）。`,
+        `Code ${result.promo.code} applied (${desc}).`
+      ),
     });
     setPromoInput("");
   };
@@ -78,18 +111,30 @@ export default function CartDrawer({
     <dialog
       ref={dialogRef}
       className="cart-drawer"
+      closedby="any"
       aria-labelledby="cart-drawer-title"
       onClose={onClose}
-      onClick={handleBackdropClick}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
     >
       <div className="cart-drawer__panel">
         <div className="cart-drawer__header">
-          <h2 id="cart-drawer-title">Keranjang ({totalItems})</h2>
+          <h2 id="cart-drawer-title">
+            {t(
+              `Keranjang (${totalItems})`,
+              `购物车 (${totalItems})`,
+              `Cart (${totalItems})`
+            )}
+          </h2>
           <button
             type="button"
             className="drawer-close-btn"
             onClick={onClose}
-            aria-label="Tutup keranjang belanja"
+            aria-label={t(
+              "Tutup keranjang belanja",
+              "关闭购物车",
+              "Close shopping cart"
+            )}
           >
             ✕
           </button>
@@ -98,13 +143,19 @@ export default function CartDrawer({
         <div className="cart-drawer__body">
           {items.length === 0 ? (
             <div className="drawer-empty">
-              <p>Keranjang belanja Anda masih kosong.</p>
+              <p>
+                {t(
+                  "Keranjang belanja Anda masih kosong.",
+                  "您的购物车目前为空。",
+                  "Your shopping cart is currently empty."
+                )}
+              </p>
               <button
                 type="button"
                 className="drawer-secondary-btn"
                 onClick={onClose}
               >
-                Lihat Katalog
+                {t("Lihat Katalog", "浏览表款", "Browse Catalog")}
               </button>
             </div>
           ) : (
@@ -143,7 +194,11 @@ export default function CartDrawer({
                             onClick={() =>
                               onUpdateQty(item.id, item.quantity - 1)
                             }
-                            aria-label={`Kurangi jumlah ${item.title}`}
+                            aria-label={t(
+                              `Kurangi jumlah ${item.title}`,
+                              `减少 ${item.title} 数量`,
+                              `Decrease ${item.title} quantity`
+                            )}
                           >
                             -
                           </button>
@@ -154,7 +209,11 @@ export default function CartDrawer({
                               onUpdateQty(item.id, item.quantity + 1)
                             }
                             disabled={atStockLimit}
-                            aria-label={`Tambah jumlah ${item.title}`}
+                            aria-label={t(
+                              `Tambah jumlah ${item.title}`,
+                              `增加 ${item.title} 数量`,
+                              `Increase ${item.title} quantity`
+                            )}
                           >
                             +
                           </button>
@@ -165,7 +224,7 @@ export default function CartDrawer({
                           className="drawer-remove-btn"
                           onClick={() => onRemoveItem(item.id)}
                         >
-                          Hapus
+                          {t("Hapus", "移除", "Remove")}
                         </button>
                       </div>
                     </div>
@@ -178,25 +237,29 @@ export default function CartDrawer({
 
         {items.length > 0 && (
           <div className="cart-drawer__footer">
-            {/* Promo Code Form */}
             <form className="promo-box" onSubmit={handlePromoSubmit}>
               <label htmlFor="drawer-promo" className="sr-only">
-                Kode promo
+                {t("Kode promo", "优惠码", "Promo code")}
               </label>
               <input
                 id="drawer-promo"
                 type="text"
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value)}
-                placeholder="Kode promo (IGAS10 / HEMAT20)"
+                placeholder={t(
+                  "Kode promo (IGAS10 / HEMAT20)",
+                  "优惠码 (IGAS10 / HEMAT20)",
+                  "Promo code (IGAS10 / HEMAT20)"
+                )}
               />
-              <button type="submit">Pakai</button>
+              <button type="submit">{t("Pakai", "应用", "Apply")}</button>
             </form>
 
             {promoCode && (
               <div className="promo-active-pill">
                 <span>
-                  Promo <strong>{promoCode}</strong> (-{formatPrice(discount)})
+                  {t("Promo", "优惠", "Promo")} <strong>{promoCode}</strong> (-
+                  {formatPrice(discount)})
                 </span>
                 <button
                   type="button"
@@ -205,7 +268,7 @@ export default function CartDrawer({
                     setPromoFeedback(null);
                   }}
                 >
-                  Hapus
+                  {t("Hapus", "取消", "Remove")}
                 </button>
               </div>
             )}
@@ -224,12 +287,22 @@ export default function CartDrawer({
             <div className="shipping-meter">
               <div className="shipping-meter__text">
                 {remainingForFreeShipping === 0 ? (
-                  <span>Gratis ongkir aktif untuk pesanan ini.</span>
+                  <span>
+                    {t(
+                      "Gratis ongkir aktif untuk pesanan ini.",
+                      "本笔订单已享全额保价包邮。",
+                      "Free insured shipping is active for this order."
+                    )}
+                  </span>
                 ) : (
                   <span>
-                    Tambah{" "}
+                    {t("Tambah ", "再添 ", "Add ")}
                     <strong>{formatPrice(remainingForFreeShipping)}</strong>{" "}
-                    lagi untuk gratis ongkir ({formatPrice(50)})
+                    {t(
+                      `lagi untuk gratis ongkir (${formatPrice(50)})`,
+                      `即可享受满 ${formatPrice(50)} 包邮`,
+                      `more for free shipping (${formatPrice(50)})`
+                    )}
                   </span>
                 )}
               </div>
@@ -248,7 +321,7 @@ export default function CartDrawer({
             </div>
 
             <div className="drawer-subtotal">
-              <span>Subtotal</span>
+              <span>{t("Subtotal", "小计", "Subtotal")}</span>
               <strong>{formatPrice(netSubtotal)}</strong>
             </div>
 
@@ -258,19 +331,23 @@ export default function CartDrawer({
                 className="drawer-secondary-btn"
                 onClick={onClearCart}
               >
-                Kosongkan
+                {t("Kosongkan", "清空", "Clear")}
               </button>
               <Link
                 to="/checkout"
                 className="drawer-primary-btn"
                 onClick={onClose}
               >
-                Checkout
+                {t("Checkout", "去结算", "Checkout")}
               </Link>
             </div>
 
             <Link to="/cart" className="drawer-full-link" onClick={onClose}>
-              Lihat Halaman Keranjang Lengkap
+              {t(
+                "Lihat Halaman Keranjang Lengkap",
+                "查看完整购物车页面",
+                "View Full Cart Page"
+              )}
             </Link>
           </div>
         )}

@@ -13,16 +13,29 @@ export const PROMO_CODES = {
   },
 };
 
-export function validatePromoCode(rawCode) {
+export function validatePromoCode(rawCode, lang = "id") {
   const normalized = String(rawCode || "").trim().toUpperCase();
   if (!normalized) {
-    return { valid: false, error: "Masukkan kode promo terlebih dahulu." };
+    return {
+      valid: false,
+      error:
+        lang === "zh"
+          ? "请先输入优惠码。"
+          : lang === "en"
+          ? "Please enter a promo code first."
+          : "Masukkan kode promo terlebih dahulu.",
+    };
   }
   const match = PROMO_CODES[normalized];
   if (!match) {
     return {
       valid: false,
-      error: "Kode promo tidak dikenali. Gunakan IGAS10 atau HEMAT20.",
+      error:
+        lang === "zh"
+          ? "优惠码无效，请使用 IGAS10 或 HEMAT20。"
+          : lang === "en"
+          ? "Invalid promo code. Use IGAS10 or HEMAT20."
+          : "Kode promo tidak dikenali. Gunakan IGAS10 atau HEMAT20.",
     };
   }
   return { valid: true, promo: match };

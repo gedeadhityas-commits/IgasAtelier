@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCurrency } from "../context/CurrencyContext";
+import { useLanguage } from "../context/LanguageContext";
 import { calculateDiscountAmount, validatePromoCode } from "../utils/promo";
 
 export default function CartPage({
@@ -12,6 +13,7 @@ export default function CartPage({
   onRemovePromo,
 }) {
   const { formatPrice } = useCurrency();
+  const { lang, t } = useLanguage();
   const [promoInput, setPromoInput] = useState("");
   const [promoFeedback, setPromoFeedback] = useState(null);
 
@@ -26,19 +28,27 @@ export default function CartPage({
 
   function handlePromoSubmit(event) {
     event.preventDefault();
-    const result = validatePromoCode(promoInput);
+    const result = validatePromoCode(promoInput, lang);
     if (!result.valid) {
       setPromoFeedback({ type: "error", text: result.error });
       return;
     }
     const desc =
       result.promo.type === "percent"
-        ? `Diskon ${result.promo.value}%`
-        : `Potongan ${formatPrice(result.promo.value)}`;
+        ? t(`Diskon ${result.promo.value}%`, "9折优惠", `${result.promo.value}% off`)
+        : t(
+            `Potongan ${formatPrice(result.promo.value)}`,
+            `立减 ${formatPrice(result.promo.value)}`,
+            `${formatPrice(result.promo.value)} off`
+          );
     onApplyPromo?.(result.promo.code);
     setPromoFeedback({
       type: "success",
-      text: `Kode ${result.promo.code} diterapkan (${desc}).`,
+      text: t(
+        `Kode ${result.promo.code} diterapkan (${desc}).`,
+        `已使用优惠码 ${result.promo.code}（${desc}）。`,
+        `Promo ${result.promo.code} applied (${desc}).`
+      ),
     });
     setPromoInput("");
   }
@@ -64,30 +74,43 @@ export default function CartPage({
             <line x1="33" y1="42" x2="47" y2="52" />
             <line x1="47" y1="42" x2="33" y2="52" />
           </svg>
-          <h1>Keranjang Belanja Masih Kosong</h1>
-          <p>Pilih produk dari katalog untuk mulai menambahkan barang.</p>
+          <h1>
+            {t("Keranjang Belanja Masih Kosong", "您的购物车目前为空", "Your Shopping Cart is Empty")}
+          </h1>
+          <p>
+            {t(
+              "Pilih produk dari katalog untuk mulai menambahkan barang.",
+              "请先从腕表目录中选择心仪表款加入购物车。",
+              "Select a timepiece from our catalog to get started."
+            )}
+          </p>
           <Link to="/catalog" className="cart-empty__cta">
-            Mulai Belanja
+            {t("Mulai Belanja", "开始选购", "Start Shopping")}
           </Link>
         </div>
       </main>
     );
   }
 
+  const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+
   return (
     <main className="catalog-container">
       <div className="catalog-head">
         <div className="catalog-head__left">
-          <h1 className="catalog-heading">Keranjang Belanja</h1>
+          <h1 className="catalog-heading">
+            {t("Keranjang Belanja", "购物车", "Shopping Cart")}
+          </h1>
           <p className="catalog-lead">
-            Periksa jumlah produk sebelum melanjutkan ke pembayaran.
+            {t(
+              "Periksa jumlah produk sebelum melanjutkan ke pembayaran.",
+              "前往结算前请核对腕表数量与优惠信息。",
+              "Review your quantities before proceeding to checkout."
+            )}
           </p>
         </div>
         <div className="catalog-head__summary">
-          <strong>
-            {cart.reduce((sum, item) => sum + item.quantity, 0)}
-          </strong>{" "}
-          barang
+          <strong>{totalQty}</strong> {t("barang", "件商品", "items")}
         </div>
       </div>
 
@@ -116,7 +139,11 @@ export default function CartPage({
                       type="button"
                       className="cart-trash-btn"
                       onClick={() => onRemove(item.id)}
-                      aria-label={`Hapus ${item.title} dari keranjang`}
+                      aria-label={t(
+                        `Hapus ${item.title} dari keranjang`,
+                        `将 ${item.title} 移出购物车`,
+                        `Remove ${item.title} from cart`
+                      )}
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -139,28 +166,32 @@ export default function CartPage({
                   </div>
 
                   <span className="cart-item__unit-price">
-                    {formatPrice(item.price)} / unit
+                    {formatPrice(item.price)} / {t("unit", "枚", "unit")}
                   </span>
 
                   <div className="cart-item__bottom">
                     <div className="qty-stepper">
                       <button
                         type="button"
-                        onClick={() =>
-                          onUpdateQty(item.id, item.quantity - 1)
-                        }
-                        aria-label={`Kurangi jumlah ${item.title}`}
+                        onClick={() => onUpdateQty(item.id, item.quantity - 1)}
+                        aria-label={t(
+                          `Kurangi jumlah ${item.title}`,
+                          `减少 ${item.title} 数量`,
+                          `Decrease quantity of ${item.title}`
+                        )}
                       >
                         -
                       </button>
                       <span>{item.quantity}</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          onUpdateQty(item.id, item.quantity + 1)
-                        }
+                        onClick={() => onUpdateQty(item.id, item.quantity + 1)}
                         disabled={atStockLimit}
-                        aria-label={`Tambah jumlah ${item.title}`}
+                        aria-label={t(
+                          `Tambah jumlah ${item.title}`,
+                          `增加 ${item.title} 数量`,
+                          `Increase quantity of ${item.title}`
+                        )}
                       >
                         +
                       </button>
@@ -176,28 +207,35 @@ export default function CartPage({
           })}
         </ul>
 
-        <aside className="order-summary-card" aria-label="Ringkasan pesanan">
-          <h2>Ringkasan Pesanan</h2>
+        <aside
+          className="order-summary-card"
+          aria-label={t("Ringkasan pesanan", "订单汇总", "Order summary")}
+        >
+          <h2>{t("Ringkasan Pesanan", "订单汇总", "Order Summary")}</h2>
 
           <form className="promo-box" onSubmit={handlePromoSubmit}>
             <label htmlFor="cart-promo" className="sr-only">
-              Kode promo
+              {t("Kode promo", "优惠码", "Promo code")}
             </label>
             <input
               id="cart-promo"
               type="text"
               value={promoInput}
               onChange={(e) => setPromoInput(e.target.value)}
-              placeholder="Kode promo (IGAS10 / HEMAT20)"
+              placeholder={t(
+                "Kode promo (IGAS10 / HEMAT20)",
+                "优惠码 (IGAS10 / HEMAT20)",
+                "Promo code (IGAS10 / HEMAT20)"
+              )}
             />
-            <button type="submit">Pakai</button>
+            <button type="submit">{t("Pakai", "应用", "Apply")}</button>
           </form>
 
           {promoCode && (
             <div className="promo-active-pill">
               <span>
-                Promo <strong>{promoCode}</strong> aktif (-
-                {formatPrice(discount)})
+                {t("Promo", "优惠", "Promo")} <strong>{promoCode}</strong>{" "}
+                {t("aktif", "已生效", "active")} (-{formatPrice(discount)})
               </span>
               <button
                 type="button"
@@ -206,7 +244,7 @@ export default function CartPage({
                   setPromoFeedback(null);
                 }}
               >
-                Hapus
+                {t("Hapus", "取消", "Remove")}
               </button>
             </div>
           )}
@@ -224,31 +262,37 @@ export default function CartPage({
 
           <dl className="order-summary-card__rows">
             <div className="order-summary-row">
-              <dt>Subtotal</dt>
+              <dt>{t("Subtotal", "小计", "Subtotal")}</dt>
               <dd>{formatPrice(subtotal)}</dd>
             </div>
             {discount > 0 && (
               <div className="order-summary-row">
-                <dt>Diskon Promo ({promoCode})</dt>
+                <dt>
+                  {t(
+                    `Diskon Promo (${promoCode})`,
+                    `优惠折扣 (${promoCode})`,
+                    `Promo Discount (${promoCode})`
+                  )}
+                </dt>
                 <dd className="order-summary-free">-{formatPrice(discount)}</dd>
               </div>
             )}
             <div className="order-summary-row">
-              <dt>Estimasi Pajak (10%)</dt>
+              <dt>{t("Estimasi Pajak (10%)", "预估税费 (10%)", "Estimated Tax (10%)")}</dt>
               <dd>{formatPrice(tax)}</dd>
             </div>
             <div className="order-summary-row">
-              <dt>Pengiriman</dt>
-              <dd className="order-summary-free">Gratis</dd>
+              <dt>{t("Pengiriman", "运费", "Shipping")}</dt>
+              <dd className="order-summary-free">{t("Gratis", "免运费", "Free")}</dd>
             </div>
             <div className="order-summary-row order-summary-total">
-              <dt>Total Bayar</dt>
+              <dt>{t("Total Bayar", "应付总额", "Total Due")}</dt>
               <dd>{formatPrice(total)}</dd>
             </div>
           </dl>
 
           <Link to="/checkout" className="order-summary-cta">
-            Lanjut ke Pembayaran
+            {t("Lanjut ke Pembayaran", "前往结账", "Proceed to Checkout")}
           </Link>
         </aside>
       </div>
